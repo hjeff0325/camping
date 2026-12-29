@@ -55,9 +55,16 @@
   };
   const fromRaw = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
 
+  // 頁面載入完成前呼叫 document.open 會變成附加內容而不是取代，必須先等載入完成
+  const loaded = new Promise(r => {
+    if (document.readyState === 'complete') r();
+    else window.addEventListener('load', () => setTimeout(r, 0));
+  });
+
   async function open(key) {
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(P.iv) }, key, bytes(P.data));
     const html = new TextDecoder().decode(plain);
+    await loaded;
     document.open();
     document.write(html);
     document.close();
@@ -88,7 +95,10 @@
   // 網址加上 ?lock 可清除此裝置記住的密碼
   if (new URLSearchParams(location.search).has('lock')) { store.clear(); return; }
   const saved = store.get();
-  if (saved && saved.salt === P.salt) fromRaw(bytes(saved.key)).then(open).catch(() => store.clear());
+  if (saved && saved.salt === P.salt) {
+    $('lock').style.visibility = 'hidden';
+    fromRaw(bytes(saved.key)).then(open).catch(() => { store.clear(); $('lock').style.visibility = ''; });
+  }
 })();
 </script>
 </body>
